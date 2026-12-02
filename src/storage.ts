@@ -13,6 +13,7 @@ const READ_STATE = 'wolnaszkola.readState';
 const HIDE_STATE = 'wolnaszkola.hideState';
 const SETTINGS = 'wolnaszkola.settings';
 const SEEN_MESSAGES = 'wolnaszkola.seenMessages';
+const SEEN_NOTICES = 'wolnaszkola.seenNotices';
 const READ_CHUNK = 1800;
 const webSecrets = new Map<string, string>();
 
@@ -176,6 +177,7 @@ export async function clearSession(): Promise<void> {
   await write(CHILD_ID, null);
   await write(CHILD_LOGIN, null);
   await write(SEEN_MESSAGES, null);
+  await write(SEEN_NOTICES, null);
   await clearSchoolCache();
 }
 
@@ -285,8 +287,15 @@ export function saveAppSettings(changes: Partial<AppSettings>): Promise<void> {
   return task;
 }
 
-export async function loadSeenMessageIds(accountId = ''): Promise<string[]> {
-  const raw = await read(scopedKey(SEEN_MESSAGES, accountId));
+/** Ids already announced by a notification: inbox messages, or school announcements ("notices"). */
+export type SeenKind = 'messages' | 'notices';
+
+function seenKey(kind: SeenKind, accountId: string): string {
+  return scopedKey(kind === 'notices' ? SEEN_NOTICES : SEEN_MESSAGES, accountId);
+}
+
+export async function loadSeenMessageIds(accountId = '', kind: SeenKind = 'messages'): Promise<string[]> {
+  const raw = await read(seenKey(kind, accountId));
   if (!raw) return [];
   try {
     const parsed = JSON.parse(raw) as unknown;
@@ -297,8 +306,8 @@ export async function loadSeenMessageIds(accountId = ''): Promise<string[]> {
   }
 }
 
-export async function saveSeenMessageIds(ids: string[], accountId = ''): Promise<void> {
-  await write(scopedKey(SEEN_MESSAGES, accountId), JSON.stringify(ids.slice(-200)));
+export async function saveSeenMessageIds(ids: string[], accountId = '', kind: SeenKind = 'messages'): Promise<void> {
+  await write(seenKey(kind, accountId), JSON.stringify(ids.slice(-200)));
 }
 
 export async function clearLocalOverlays(accountId = ''): Promise<void> {

@@ -1,7 +1,7 @@
 // New-message notifications: first run, real new mail, foreground, and an inbox source switch.
 import { readFileSync } from 'node:fs';
 
-import { notifyNewInboxMessages } from '../src/background/notifications';
+import { MESSAGES_HREF, NOTICES_HREF, notifyNewAnnouncements, notifyNewInboxMessages } from '../src/background/notifications';
 import type { SchoolMessage } from '../src/librus/types';
 import { AppState } from './test-support/shims/react-native';
 import { scheduled } from './test-support/shims/expo-notifications';
@@ -54,6 +54,33 @@ async function main() {
 
   await notifyNewInboxMessages([message('5-906', 'Dzień sportu'), ...synergia], 'other', 'Ola');
   assert('a second account starts its own baseline', scheduled.length === 2, scheduled);
+
+  assert('a message notification opens the inbox', (scheduled[1]?.content.data as { href?: string })?.href === MESSAGES_HREF, scheduled[1]);
+
+  // Announcements: their own seen list, so they neither swallow nor repeat inbox messages.
+  const notice = (id: string, topic: string) => ({ ...message(id, topic, 'Dyrekcja'), kind: 'notice' as const });
+  const board = [notice('a-3', 'Zbiórka karmy'), notice('a-2', 'SKS siatkówka'), notice('a-1', 'Konkurs')];
+  const before = scheduled.length;
+  await notifyNewAnnouncements(board, 'acc', 'Jan');
+  assert('first announcement sync only records what is there', scheduled.length === before, scheduled.slice(before));
+
+  await notifyNewAnnouncements([], 'acc', 'Jan');
+  await notifyNewAnnouncements([notice('a-4', 'Konkurs biologiczny'), ...board], 'acc', 'Jan');
+  const one = scheduled[before];
+  assert('an empty download does not reset the announcement baseline', scheduled.length === before + 1, scheduled.slice(before));
+  assert('announcement title says what it is', one?.content.title === 'Jan: Nowe ogłoszenie', one);
+  assert('announcement body is its title', one?.content.body === 'Konkurs biologiczny', one);
+  assert('an announcement notification opens the announcements tab', (one?.content.data as { href?: string })?.href === NOTICES_HREF, one);
+
+  await notifyNewInboxMessages([message('5-906', 'Dzień sportu'), ...synergia], 'acc', 'Jan');
+  assert('announcements do not count as new inbox mail', scheduled.length === before + 1, scheduled.slice(before));
+
+  const three = [notice('a-7', 'Wigilia klasowa'), notice('a-6', 'Jasełka'), notice('a-5', 'Kiermasz')];
+  await notifyNewAnnouncements([...three, notice('a-4', 'Konkurs biologiczny'), ...board], 'acc', 'Jan');
+  const many = scheduled[before + 1];
+  assert('several announcements give one notification', scheduled.length === before + 2, scheduled.slice(before));
+  assert('several announcements use the Polish plural', many?.content.title === 'Jan: 3 nowe ogłoszenia', many);
+  assert('several announcements list their titles', many?.content.body === 'Wigilia klasowa · Jasełka · Kiermasz', many);
 
   // Android starts the app without drawing a screen for a background sync, so app/_layout.tsx never
 // loads. The task must be defined from the entry file, before expo-router, or nothing ever syncs.

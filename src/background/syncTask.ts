@@ -2,7 +2,7 @@ import * as BackgroundTask from 'expo-background-task';
 import * as TaskManager from 'expo-task-manager';
 import { Platform } from 'react-native';
 
-import { notifyNewInboxMessages } from '@/src/background/notifications';
+import { notifyNewAnnouncements, notifyNewInboxMessages } from '@/src/background/notifications';
 import { LibrusClient } from '@/src/librus/client';
 import { loadAccounts } from '@/src/storage';
 
@@ -20,7 +20,12 @@ if (!TaskManager.isTaskDefined(SYNC_TASK)) {
           await client.login(account.login, account.password);
           const messages = await client.getMessages({ force: true });
           await notifyNewInboxMessages(messages, account.id, account.label);
-          await client.getAnnouncements();
+          try {
+            const notices = await client.getAnnouncements({ force: true });
+            await notifyNewAnnouncements(notices, account.id, account.label);
+          } catch {
+            // Announcements failing must not hide the inbox result above.
+          }
         } catch {
           // One school can fail without skipping the others.
         } finally {

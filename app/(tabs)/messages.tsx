@@ -1,6 +1,6 @@
-import { memo, useCallback, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Redirect, router, useFocusEffect } from 'expo-router';
+import { Redirect, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Swipeable } from 'react-native-gesture-handler';
 
 import { useAuth } from '@/src/auth/AuthContext';
@@ -70,6 +70,15 @@ export default function MessagesScreen() {
     setTab(next);
     setOpened((previous) => (previous[next] ? previous : { ...previous, [next]: true }));
   }, []);
+
+  // A tapped announcement notification opens /(tabs)/messages?tab=notice.
+  const { tab: tabParam } = useLocalSearchParams<{ tab?: string }>();
+  useEffect(() => {
+    if (tabParam !== 'notice' && tabParam !== 'inbox' && tabParam !== 'sent') return;
+    selectTab(tabParam);
+    // Clear it, so the next tapped notification switches the tab again.
+    router.setParams({ tab: undefined });
+  }, [selectTab, tabParam]);
 
   const query = tab === 'inbox' ? messagesQuery : tab === 'sent' ? sentQuery : noticesQuery;
   const copy = TAB_COPY[tab];
