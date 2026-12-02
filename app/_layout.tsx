@@ -1,7 +1,7 @@
 import 'react-native-gesture-handler';
 import '@/src/background/notifications';
 
-import { router, Stack } from 'expo-router';
+import { type Href, router, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useEffect } from 'react';
@@ -38,8 +38,8 @@ function RootNavigation() {
   }, [theme.background]);
 
   useEffect(() => {
-    return subscribeNotificationNavigation(() => {
-      router.push('/(tabs)/messages');
+    return subscribeNotificationNavigation((href) => {
+      router.push(href as Href);
     });
   }, []);
 
